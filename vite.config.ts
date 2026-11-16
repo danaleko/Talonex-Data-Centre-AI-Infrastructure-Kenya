@@ -6,6 +6,7 @@ function cleanUrlsPlugin(): Plugin {
   const routes: Record<string, string> = {
     '/about': '/about.html',
     '/campus': '/campus.html',
+    '/campus-3d': '/campus-3d.html',
     '/the-campus': '/campus.html',
     '/services': '/campus.html',
     '/contact': '/contact.html',
@@ -27,7 +28,37 @@ function cleanUrlsPlugin(): Plugin {
             try {
               let parsed: Record<string, string> = {};
               try { parsed = JSON.parse(body); } catch {}
-              const { fullname, email, phone, message } = parsed;
+              const fullname = String(parsed.fullname || '').trim();
+              const organisation = String(parsed.organisation || '').trim();
+              const role = String(parsed.role || '').trim();
+              const country = String(parsed.country || '').trim();
+              const email = String(parsed.email || '').trim();
+              const interest = String(parsed.interest || '').trim();
+              const message = String(parsed.message || '').trim();
+              const honey = String(parsed._honey || '').trim();
+
+              if (honey) {
+                res.setHeader('Content-Type', 'application/json');
+                return res.end(JSON.stringify({ success: true, message: 'Enquiry recorded successfully' }));
+              }
+
+              const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+              const errors: string[] = [];
+              if (!fullname) errors.push('Full Name is required.');
+              if (!organisation) errors.push('Company / Organisation is required.');
+              if (!role) errors.push('Designation / Role is required.');
+              if (!country) errors.push('Country is required.');
+              if (!email || !emailRegex.test(email)) errors.push('A valid Business Email is required.');
+              if (!interest) errors.push('Nature of Interest is required.');
+              if (!message || message.length < 20) errors.push('Message must be at least 20 characters.');
+              if (message.length > 1000) errors.push('Message must not exceed 1,000 characters.');
+
+              if (errors.length > 0) {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                return res.end(JSON.stringify({ success: false, error: errors[0], errors }));
+              }
+
               const dataDir = path.resolve(server.config.root, 'data');
               if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
               const dataFile = path.join(dataDir, 'enquiries.json');
@@ -40,8 +71,11 @@ function cleanUrlsPlugin(): Plugin {
                 timestamp: new Date().toISOString(),
                 targetEmail: 'danaleko3@gmail.com',
                 fullname,
+                organisation,
+                role,
+                country,
                 email,
-                phone: phone || 'Not provided',
+                interest,
                 message
               });
               fs.writeFileSync(dataFile, JSON.stringify(enquiries.slice(0, 100), null, 2), 'utf-8');
@@ -264,6 +298,7 @@ export default defineConfig(() => {
           main: path.resolve(import.meta.dirname, 'index.html'),
           about: path.resolve(import.meta.dirname, 'about.html'),
           campus: path.resolve(import.meta.dirname, 'campus.html'),
+          campus3d: path.resolve(import.meta.dirname, 'campus-3d.html'),
           contact: path.resolve(import.meta.dirname, 'contact.html'),
           notFound: path.resolve(import.meta.dirname, '404.html'),
         },

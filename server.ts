@@ -12,16 +12,42 @@ const isProd = process.env.NODE_ENV === 'production';
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// /api/contact proxy endpoint
-app.post('/api/contact', async (req: Request, res: Response) => {
+// Contact enquiry handler (/api/contact and /contact.php)
+const handleContactSubmission = async (req: Request, res: Response) => {
   try {
-    const { fullname, email, phone, message } = req.body;
+    const body = req.body || {};
+    const fullname = String(body.fullname || '').trim();
+    const organisation = String(body.organisation || '').trim();
+    const role = String(body.role || '').trim();
+    const country = String(body.country || '').trim();
+    const email = String(body.email || '').trim();
+    const interest = String(body.interest || '').trim();
+    const message = String(body.message || '').trim();
+    const honey = String(body._honey || '').trim();
 
-    if (!fullname || !email || !message) {
+    if (honey) {
+      if (req.headers['accept']?.includes('text/html')) {
+        return res.redirect('/contact?submitted=true');
+      }
+      return res.json({ success: true, message: 'Enquiry recorded successfully' });
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+    const errors: string[] = [];
+    if (!fullname) errors.push('Full Name is required.');
+    if (!organisation) errors.push('Company / Organisation is required.');
+    if (!role) errors.push('Designation / Role is required.');
+    if (!country) errors.push('Country is required.');
+    if (!email || !emailRegex.test(email)) errors.push('A valid Business Email is required.');
+    if (!interest) errors.push('Nature of Interest is required.');
+    if (!message || message.length < 20) errors.push('Message must be at least 20 characters.');
+    if (message.length > 1000) errors.push('Message must not exceed 1,000 characters.');
+
+    if (errors.length > 0) {
       if (req.headers['accept']?.includes('text/html')) {
         return res.redirect('/contact?error=missing_fields');
       }
-      return res.status(400).json({ success: false, error: 'Required fields missing' });
+      return res.status(400).json({ success: false, error: errors[0], errors });
     }
 
     const targetEmail = process.env.CONTACT_EMAIL || 'danaleko3@gmail.com';
@@ -31,8 +57,11 @@ app.post('/api/contact', async (req: Request, res: Response) => {
       timestamp,
       targetEmail,
       fullname,
+      organisation,
+      role,
+      country,
       email,
-      phone: phone || 'Not provided',
+      interest,
       message
     };
 
@@ -53,7 +82,7 @@ app.post('/api/contact', async (req: Request, res: Response) => {
       }
       enquiries.unshift(enquiryRecord);
       fs.writeFileSync(dataFile, JSON.stringify(enquiries.slice(0, 100), null, 2), 'utf-8');
-      console.log(`[Contact] Enquiry saved from ${fullname} (${email})`);
+      console.log(`[Contact] Enquiry saved from ${fullname} (${organisation}, ${email})`);
     } catch (saveErr) {
       console.error('[Contact] Failed to persist enquiry locally:', saveErr);
     }
@@ -71,7 +100,10 @@ app.post('/api/contact', async (req: Request, res: Response) => {
     }
     return res.status(500).json({ success: false, error: 'Internal server error' });
   }
-});
+};
+
+app.post('/api/contact', handleContactSubmission);
+app.post('/contact.php', handleContactSubmission);
 
 // View recorded enquiries
 app.get('/api/enquiries', (_req: Request, res: Response) => {
@@ -92,6 +124,7 @@ async function main() {
     const routes: Record<string, string> = {
       '/about': 'about.html',
       '/campus': 'campus.html',
+      '/campus-3d': 'campus-3d.html',
       '/the-campus': 'campus.html',
       '/services': 'campus.html',
       '/contact': 'contact.html',
