@@ -2792,11 +2792,6 @@ img {
     padding-top: 0;
   }
 
-  .form-row {
-    grid-template-columns: 1fr;
-    gap: 1.25rem;
-  }
-
   .cards-grid-3 {
     grid-template-columns: 1fr;
   }
@@ -3415,6 +3410,8 @@ img {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
+  width: 100%;
+  min-width: 0;
 }
 
 .form-label {
@@ -3593,9 +3590,14 @@ img {
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 768px) {
   .contact-sidebar {
     grid-template-columns: 1fr;
+  }
+
+  .form-row {
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
   }
 
   .form-actions {
