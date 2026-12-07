@@ -12,6 +12,31 @@ const isProd = process.env.NODE_ENV === 'production';
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// Maintenance mode switch (active when maintenance.on exists in workspace root)
+app.use((req, res, next) => {
+  const flagPath = path.resolve(process.cwd(), 'maintenance.on');
+  if (!fs.existsSync(flagPath)) return next();
+
+  if (req.path === '/assets/icons/favicon.svg' || req.path === '/favicon.svg') {
+    return next();
+  }
+
+  const htmlPath = isProd
+    ? path.resolve(process.cwd(), 'dist', 'maintenance.html')
+    : path.resolve(process.cwd(), 'maintenance.html');
+
+  if (fs.existsSync(htmlPath)) {
+    res.status(isProd ? 503 : 200);
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    if (isProd) res.setHeader('Retry-After', '3600');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    return res.sendFile(htmlPath);
+  }
+  next();
+});
+
 // Contact enquiry handler (/api/contact and /contact.php)
 const handleContactSubmission = async (req: Request, res: Response) => {
   try {

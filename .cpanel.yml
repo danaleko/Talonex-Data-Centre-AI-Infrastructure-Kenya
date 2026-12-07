@@ -2,5 +2,6 @@
 deployment:
   tasks:
     - export DEPLOYPATH=/home/wbrckkxs/talon-ex.com/
+    - /bin/rm -f ${DEPLOYPATH}maintenance.on ${DEPLOYPATH}maintenance.off
     - /bin/cp -R * $DEPLOYPATH
     - /bin/cp .htaccess $DEPLOYPATH

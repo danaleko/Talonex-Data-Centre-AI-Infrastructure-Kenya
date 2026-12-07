@@ -12,6 +12,35 @@ function cleanUrlsPlugin(): Plugin {
     '/contact': '/contact.html',
   };
 
+  const serveMaintenanceIfEnabled = (
+    rootDir: string,
+    pathname: string,
+    res: import('http').ServerResponse,
+    preferDist = false,
+  ): boolean => {
+    const flagPath = path.join(rootDir, 'maintenance.on');
+    if (!fs.existsSync(flagPath)) return false;
+
+    // Allow the favicon SVG and Vite internal scripts if needed
+    if (pathname === '/assets/icons/favicon.svg' || pathname === '/favicon.svg') {
+      return false;
+    }
+
+    const distMaint = path.join(rootDir, 'dist', 'maintenance.html');
+    const rootMaint = path.join(rootDir, 'maintenance.html');
+    const htmlPath = preferDist && fs.existsSync(distMaint) ? distMaint : rootMaint;
+    if (!fs.existsSync(htmlPath)) return false;
+
+    const html = fs.readFileSync(htmlPath, 'utf-8');
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    res.end(html);
+    return true;
+  };
+
   return {
     name: 'clean-urls-plugin',
     configureServer(server) {
@@ -19,6 +48,10 @@ function cleanUrlsPlugin(): Plugin {
         if (!req.url) return next();
         const url = new URL(req.url, 'http://localhost');
         const pathname = url.pathname.replace(/\/$/, '') || '/';
+
+        if (serveMaintenanceIfEnabled(server.config.root, pathname, res, false)) {
+          return;
+        }
 
         // Handle /api/contact and /contact.php in dev
         if ((pathname === '/api/contact' || pathname === '/contact.php') && req.method === 'POST') {
@@ -201,6 +234,10 @@ function cleanUrlsPlugin(): Plugin {
         const url = new URL(req.url, 'http://localhost');
         const pathname = url.pathname.replace(/\/$/, '') || '/';
 
+        if (serveMaintenanceIfEnabled(server.config.root, pathname, res, true)) {
+          return;
+        }
+
         if (pathname === '/index.html') {
           res.writeHead(301, { Location: '/' + (url.search || '') });
           return res.end();
@@ -300,6 +337,7 @@ export default defineConfig(() => {
           campus: path.resolve(import.meta.dirname, 'campus.html'),
           campus3d: path.resolve(import.meta.dirname, 'campus-3d.html'),
           contact: path.resolve(import.meta.dirname, 'contact.html'),
+          maintenance: path.resolve(import.meta.dirname, 'maintenance.html'),
           notFound: path.resolve(import.meta.dirname, '404.html'),
         },
       },
