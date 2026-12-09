@@ -165,6 +165,20 @@ function cleanUrlsPlugin(): Plugin {
           return next();
         }
 
+        // Hide dormant maintenance page from direct access when maintenance mode is OFF
+        if (pathname === '/maintenance' || pathname === '/maintenance.html') {
+          try {
+            const htmlPath = path.resolve(server.config.root, '404.html');
+            let html = fs.readFileSync(htmlPath, 'utf-8');
+            html = await server.transformIndexHtml(req.url, html);
+            res.statusCode = 404;
+            res.setHeader('Content-Type', 'text/html; charset=utf-8');
+            return res.end(html);
+          } catch (e) {
+            return next(e);
+          }
+        }
+
         // Explicit /404 route
         if (pathname === '/404') {
           try {
@@ -236,6 +250,17 @@ function cleanUrlsPlugin(): Plugin {
 
         if (serveMaintenanceIfEnabled(server.config.root, pathname, res, true)) {
           return;
+        }
+
+        if (pathname === '/maintenance' || pathname === '/maintenance.html') {
+          const dist404 = path.resolve(server.config.root, 'dist', '404.html');
+          if (fs.existsSync(dist404)) {
+            res.statusCode = 404;
+            res.setHeader('Content-Type', 'text/html; charset=utf-8');
+            return res.end(fs.readFileSync(dist404, 'utf-8'));
+          }
+          res.statusCode = 404;
+          return res.end('Not found');
         }
 
         if (pathname === '/index.html') {

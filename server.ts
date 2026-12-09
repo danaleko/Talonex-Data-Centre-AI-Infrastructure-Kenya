@@ -144,6 +144,16 @@ app.get('/api/enquiries', (_req: Request, res: Response) => {
 async function main() {
   if (isProd) {
     const distPath = path.resolve(process.cwd(), 'dist');
+    app.use((req, res, next) => {
+      if (req.path === '/maintenance' || req.path === '/maintenance.html') {
+        const custom404 = path.join(distPath, '404.html');
+        if (fs.existsSync(custom404)) {
+          return res.status(404).sendFile(custom404);
+        }
+        return res.status(404).send('Not Found');
+      }
+      next();
+    });
     app.use(express.static(distPath));
 
     const routes: Record<string, string> = {

@@ -46,6 +46,11 @@ ErrorDocument 503 /maintenance.html
     RewriteCond %{REQUEST_URI} !^/assets/icons/favicon\.svg$
     RewriteRule ^.*$ - [R=503,L]
 
+    # A3. Hide dormant maintenance page from direct access/crawlers when maintenance is OFF
+    RewriteCond %{DOCUMENT_ROOT}/maintenance.on !-f
+    RewriteCond %{IS_SUBREQ} false
+    RewriteRule ^maintenance(\.html)?$ - [R=404,L]
+
     # B. Redirect /index.html to root /
     RewriteCond %{THE_REQUEST} ^[A-Z]{3,9}\ /index\.html\ HTTP/
     RewriteRule ^index\.html$ / [R=301,L]
